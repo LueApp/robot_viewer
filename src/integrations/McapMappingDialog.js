@@ -1,4 +1,4 @@
-import { inspectMcap, isPositionJoint, makeMcapRecording, readMcapTopics } from './McapRecording.js';
+import { inspectMcap, isPositionJoint, readMcapTopics } from './McapRecording.js';
 import './mcap-mapping.css';
 
 function element(tag, text) {
@@ -25,15 +25,20 @@ function fieldInput(title, value, choices, id) {
     return { input, wrapper };
 }
 
+export function savedMcapRules(model) {
+    try { return JSON.parse(localStorage.getItem('robot-viewer-mcap-rules-v1/' + model.name)) || {}; }
+    catch { return {}; }
+}
+
 export class McapMappingDialog {
-    constructor(file, model, onImport, modelFileName) {
+    constructor(file, model, onImport, modelFileName, options = {}) {
         this.file = file;
+        this.options = options;
         this.model = model;
         this.onImport = onImport;
         this.controller = new AbortController();
         this.settingsKey = 'robot-viewer-mcap-rules-v1/' + model.name;
-        try { this.saved = JSON.parse(localStorage.getItem(this.settingsKey)) || {}; }
-        catch { this.saved = {}; }
+        this.saved = savedMcapRules(model);
 
         const dialog = element('dialog');
         dialog.className = 'mcap-mapping';
@@ -50,6 +55,7 @@ export class McapMappingDialog {
             <button type="button" data-next class="motion-primary"></button></footer>`;
         this.dialog = dialog;
         this.get = key => dialog.querySelector(`[data-${key}]`);
+        if (options.channel) dialog.querySelector('h2').textContent = 'Map timeline topic';
         this.get('file-name').textContent = file.name;
         this.get('model-name').textContent = modelFileName || model.name || 'Loaded model';
         this.get('cancel').onclick = () => this.close();
@@ -67,22 +73,20 @@ export class McapMappingDialog {
         this.get('next').disabled = true;
         try {
             if (![...this.model.joints.values()].some(isPositionJoint)) throw new Error('Load a URDF with a revolute, continuous, or prismatic joint, then reopen this recording.');
-            this.channels = await inspectMcap(this.file, this.controller.signal);
+            this.channels = this.options.channels ?? await inspectMcap(this.file, this.controller.signal);
             if (!this.dialog.open) return;
             this.rules = new Map();
             this.targets = new Map();
-            const counts = new Map();
-            for (const channel of this.channels) counts.set(channel.topic, (counts.get(channel.topic) || 0) + 1);
             for (const channel of this.channels) {
-                channel.key = JSON.stringify([channel.topic, channel.encoding, channel.schema, counts.get(channel.topic) > 1 ? channel.id : null]);
                 const saved = this.saved[channel.key];
-                const positions = channel.positions.includes('position') ? 'position' : '';
+                const positions = ['position', 'points.0.positions'].find(path => channel.positions.includes(path)) || '';
                 const names = ['name', 'joint_names'].find(field => channel.names.includes(field)) ?? '';
-                this.rules.set(channel.id, { enabled: saved?.enabled ?? Boolean(positions),
+                this.rules.set(channel.id, { enabled: this.options.channel ? true : (saved?.enabled ?? positions === 'position'),
                     positions: saved?.positions ?? positions, names: saved?.names ?? names,
                     unit: saved?.unit ?? 'native' });
                 this.targets.set(channel.id, new Map(Object.entries(saved?.targets ?? {})));
             }
+            if (this.options.channel) this.channels = [this.options.channel];
             this.showTopics();
         } catch (error) {
             if (this.dialog.open) {
@@ -174,7 +178,7 @@ export class McapMappingDialog {
     }
 
     showJoints() {
-        this.stage('Each model joint takes one source. Leave a joint on Ignore to omit it from playback.', 'Import recording', true);
+        this.stage('Each model joint takes one source. Leave a joint on Ignore to omit it from playback.', this.options.channel ? 'Apply mapping' : 'Import recording', true);
         this.jointInputs = new Map();
         const joints = [...this.model.joints].filter(([, joint]) => isPositionJoint(joint)).map(([name]) => name);
         for (const [id, source] of this.prepared.selected) {
@@ -250,8 +254,7 @@ export class McapMappingDialog {
                 if (this.dialog.open) this.showJoints();
             } else {
                 this.readTargets();
-                const recording = makeMcapRecording(this.prepared, this.targets, this.model, this.file.name);
-                this.onImport(recording);
+                this.onImport({ channels: this.channels, prepared: this.prepared, targets: this.targets });
                 const rules = Object.fromEntries(this.channels.filter(channel => this.topicInputs.has(channel.id)).map(({ id, key }) => [key,
                     { ...this.rules.get(id), targets: Object.fromEntries(this.targets.get(id)) }]));
                 try { localStorage.setItem(this.settingsKey, JSON.stringify({ ...this.saved, ...rules })); }

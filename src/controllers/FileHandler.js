@@ -88,9 +88,10 @@ export class FileHandler {
         // A browser grants access to dropped items during the event. Capture both
         // APIs before awaiting directory reads, including in the standalone HTML.
         const items = Array.from(e.dataTransfer.items || []).filter(item => item.kind === 'file');
+        const itemFiles = items.map(item => item.getAsFile?.());
         const entries = items.map(item => item.webkitGetAsEntry?.());
         const handles = await Promise.all(items.map(item => item.getAsFileSystemHandle?.().catch(() => null)));
-        if (!handles.some(handle => handle?.kind === 'directory') && !entries.some(entry => entry?.isDirectory)) {
+        if (droppedFiles.length >= items.length && !handles.some(handle => handle?.kind === 'directory') && !entries.some(entry => entry?.isDirectory)) {
             return this.importFiles(droppedFiles);
         }
         const groups = [];
@@ -104,6 +105,8 @@ export class FileHandler {
             } else if (entry?.isDirectory) {
                 await readDirectory(entry, assets);
                 groups.push({ name: entry.name, assets });
+            } else if (itemFiles[i]) {
+                loose.push(itemFiles[i]);
             } else if (handle?.kind === 'file') {
                 loose.push(await handle.getFile());
             } else if (entry?.isFile) {
@@ -147,11 +150,7 @@ export class FileHandler {
         const pair = open && assets.length === 2 && assets.every(file => /\.urdf$/i.test(file.name));
         if (assets.length) groups.push(this.looseProject(assets));
         if (groups.length) await this.importProjects(groups, { open, primaryFile: pair ? assets[0] : null, referenceFile: pair ? assets[1] : null });
-        if (recordings.length === 1) await this.onMcapRecording?.(recordings[0]);
-        if (recordings.length > 1) {
-            this.projectStatus = 'Open one MCAP recording at a time.';
-            this.onProjectsChanged?.();
-        }
+        if (recordings.length) await this.onMcapRecordings?.(recordings);
     }
 
     async importProjects(groups, { open = false, primaryFile, referenceFile } = {}) {

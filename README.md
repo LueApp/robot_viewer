@@ -279,6 +279,49 @@ and holds each joint's last recorded position between updates. Each import
 supports up to 100,000 selected messages containing joint positions. Playback
 runs locally, including in the standalone offline HTML.
 
+### Edit and combine MCAP recordings
+
+Open **Motion player → Playback → Open MCAP timeline**. If you already imported
+an MCAP for replay, its mapped topics appear as clips. You can also start with
+**Add files…** to browse individual topics. Dropping several MCAPs onto the
+viewer adds one clip per populated topic from every recording in a single undo step.
+Editing works before loading a robot.
+
+1. Select a recording and a topic in **Sources**, then choose **Add clip**. Repeat
+   for each topic you want in the output. Each file starts at timeline zero,
+   preserving the original delay between its topics. Drag a clip or set **Start**
+   in seconds to synchronize recordings from different runs. With **Snap** enabled,
+   a dragged clip or trim handle aligns to timeline zero, the playhead, or an edge
+   on another clip. A dashed guide marks the alignment. Hold **Shift** to drag
+   freely, or uncheck **Snap**.
+   For a precise edit, click the ruler near the action and press **Zoom +**.
+   Ctrl/⌘ + mouse wheel zooms around the pointer. Use **Pan** or Shift + wheel
+   to move the visible time range, and **Fit** to see the whole recording.
+   The small marks on the ruler show messages from the selected clip. Click
+   near a mark with **Snap** enabled, or use the **Sample ‹ / ›** buttons to
+   seek to the previous or next distinct recorded timestamp. Clip moves and
+   trims use the visible scale.
+2. Drag either clip edge to trim it, or set **In** and **Out** in source-file seconds. To cut out a
+   middle section, scrub or enter a time in **Playhead**, split at both ends,
+   select the middle clip and choose **Remove**. Move the following clip to the
+   cut position to close the gap. **Undo** and **Redo** apply to clip edits.
+3. Set **Speed** to `2` for double speed or `0.5` for half speed. **Play** or
+   scrub to preview the composition on the loaded URDF. **Map joints…** opens
+   the topic field, units, and joint-name rules for the selected source topic.
+   Between messages, each joint holds its last value. If clips drive the same
+   joint, the latest retained message wins. At equal times, the later clip in
+   the composition takes precedence.
+4. Choose **Export MCAP** to download `timeline.mcap`. The export contains the
+   selected messages, original topics, channel metadata, schemas and payloads.
+   MCAP log and publish times follow the edit. Timestamps inside message
+   payloads keep their recorded values. Sensor topics with unsupported preview
+   encodings can still be cut and exported.
+
+The timeline stays available when you choose **Done** and reopen it during the
+same page session. Export before refreshing or leaving the page. Edits run in
+browser memory. File-level attachments and metadata records are outside the
+topic export.
+
 ### Create an animation clip from recorded motion
 
 1. Load the matching robot model, open **Motion player → Live capture**, and click **Connect**.

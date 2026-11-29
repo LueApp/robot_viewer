@@ -1,4 +1,4 @@
-.live-state-panel, .mcap-mapping {
+.live-state-panel, .mcap-mapping, .mcap-editor {
     --motion-bg: #1e242c;
     --motion-surface: #272f39;
     --motion-field: #171d24;
@@ -12,7 +12,7 @@
     color-scheme: dark;
     font-family: inherit;
 }
-[data-theme="light"] :is(.live-state-panel, .mcap-mapping) {
+[data-theme="light"] :is(.live-state-panel, .mcap-mapping, .mcap-editor) {
     --motion-bg: #fafbfd;
     --motion-surface: #f1f4f8;
     --motion-field: #fff;
@@ -24,21 +24,21 @@
     --motion-warn: #974a17;
     color-scheme: light;
 }
-:is(.live-state-panel, .mcap-mapping) [hidden] { display: none !important; }
-:is(.live-state-panel, .mcap-mapping) :is(button, select, input, textarea, summary):focus-visible {
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) [hidden] { display: none !important; }
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) :is(button, select, input, textarea, summary):focus-visible {
     outline: 2px solid var(--motion-accent); outline-offset: 2px;
 }
-:is(.live-state-panel, .mcap-mapping) :where(button, input:not([type=checkbox]), select, textarea) {
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) :where(button, input:not([type=checkbox]), select, textarea) {
     min-width: 0; min-height: 32px; padding: 5px 9px; border: 1px solid var(--motion-line);
     border-radius: 6px; background: var(--motion-field); color: inherit; font: inherit;
 }
-:is(.live-state-panel, .mcap-mapping) button { cursor: pointer; font-weight: 550; background: var(--motion-surface); }
-:is(.live-state-panel, .mcap-mapping) button:hover:enabled { border-color: var(--motion-accent); }
-:is(.live-state-panel, .mcap-mapping) button:disabled { opacity: .48; cursor: default; }
-:is(.live-state-panel, .mcap-mapping) .motion-primary {
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) button { cursor: pointer; font-weight: 550; background: var(--motion-surface); }
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) button:hover:enabled { border-color: var(--motion-accent); }
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) button:disabled { opacity: .48; cursor: default; }
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) .motion-primary {
     background: var(--motion-accent); color: var(--motion-on-accent); border-color: transparent;
 }
-:is(.live-state-panel, .mcap-mapping) input[type=checkbox] { accent-color: var(--motion-accent); }
+:is(.live-state-panel, .mcap-mapping, .mcap-editor) input[type=checkbox] { accent-color: var(--motion-accent); }
 .live-state-panel {
     position: fixed; right: 18px; bottom: 18px; z-index: 210;
     width: fit-content; max-width: calc(100vw - 24px); overflow: hidden;

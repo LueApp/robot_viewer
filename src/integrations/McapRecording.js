@@ -31,7 +31,7 @@ function messageDecoder(channel, schema) {
     return data => reader.readMessage(data);
 }
 
-async function scan(file, visit, signal) {
+export async function scanMcap(file, visit, signal) {
     const reader = new McapStreamReader({ decompressHandlers: {
         __proto__: null,
         zstd: data => unzstd(data),
@@ -69,26 +69,40 @@ function fieldChoices(message) {
     return { names, positions };
 }
 
-// First pass retains only topic metadata and field choices from a sample.
+// Index log times without keeping payloads, and inspect one sample per channel.
 // During the second pass only selected channels are deserialized.
 export async function inspectMcap(file, signal) {
     const schemas = new Map(), channels = new Map();
-    await scan(file, record => {
+    let profile, base, origin;
+    await scanMcap(file, record => {
+        if (record.type === 'Header') profile = record.profile;
         if (record.type === 'Schema' && !schemas.has(record.id)) schemas.set(record.id, record);
         if (record.type === 'Channel' && !channels.has(record.id)) {
             const schema = schemas.get(record.schemaId);
             const channel = { id: record.id, topic: record.topic, encoding: record.messageEncoding,
-                schema: schema?.name ?? '', count: 0, names: [], positions: [] };
+                schema: schema?.name ?? '', schemaRecord: schema, channelRecord: record, profile, count: 0, names: [], positions: [], times: [] };
             channels.set(channel.id, channel);
             try { channel.decode = messageDecoder(record, schema); }
             catch (error) { channel.error = error.message; }
         }
         if (record.type !== 'Message') return;
+        base ??= record.logTime;
+        if (origin === undefined || record.logTime < origin) origin = record.logTime;
         const channel = channels.get(record.channelId);
+        channel.times.push(Number(record.logTime - base));
+        if (channel.first === undefined || record.logTime < channel.first) channel.first = record.logTime;
+        if (channel.last === undefined || record.logTime > channel.last) channel.last = record.logTime;
         if (++channel.count !== 1 || channel.error) return;
         try { Object.assign(channel, fieldChoices(channel.decode(record.data))); }
         catch (error) { channel.error = `Cannot read first message · ${error.message}`; }
     }, signal);
+    const counts = new Map();
+    for (const channel of channels.values()) counts.set(channel.topic, (counts.get(channel.topic) || 0) + 1);
+    for (const channel of channels.values()) {
+        const shift = channel.count ? Number(base - origin) : 0;
+        channel.times = Float64Array.from(channel.times, time => time + shift).sort();
+        channel.key = JSON.stringify([channel.topic, channel.encoding, channel.schema, counts.get(channel.topic) > 1 ? channel.id : null]);
+    }
     return [...channels.values()];
 }
 
@@ -132,7 +146,7 @@ export async function readMcapTopics(file, channels, rules, signal) {
     if (!selected.size) throw new Error('Select at least one topic.');
     const events = [];
     const limit = new LiveRecording().limit;
-    await scan(file, record => {
+    await scanMcap(file, record => {
         if (record.type !== 'Message') return;
         const source = selected.get(record.channelId);
         if (!source) return;
@@ -151,7 +165,7 @@ export async function readMcapTopics(file, channels, rules, signal) {
     return { selected, events };
 }
 
-export function makeMcapRecording({ selected, events }, targets, model, filename) {
+export function bindMcapJoints(selected, targets, model) {
     const used = new Set(), bindings = new Map();
     for (const [id, source] of selected) {
         const mapped = new Map();
@@ -172,6 +186,11 @@ export function makeMcapRecording({ selected, events }, targets, model, filename
         bindings.set(id, mapped);
     }
     if (!used.size) throw new Error('Map at least one recorded joint to a URDF joint.');
+    return bindings;
+}
+
+export function makeMcapRecording({ selected, events }, targets, model, filename) {
+    const bindings = bindMcapJoints(selected, targets, model);
     const recording = new LiveRecording();
     const joints = Object.create(null);
     let start;

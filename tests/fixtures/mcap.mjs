@@ -11,12 +11,12 @@ export async function mcapFile(topics, options = {}) {
         write: async data => { parts.push(data.slice()); size += BigInt(data.length); },
     }, ...options });
     await writer.start();
-    for (const { topic, encoding = 'json', schema, messages } of topics) {
+    for (const { topic, encoding = 'json', schema, metadata = new Map(), messages } of topics) {
         const schemaId = schema ? await writer.registerSchema({ ...schema, data: encode(schema.data) }) : 0;
-        const channelId = await writer.registerChannel({ topic, messageEncoding: encoding, schemaId, metadata: new Map() });
-        for (const [time, payload] of messages) {
+        const channelId = await writer.registerChannel({ topic, messageEncoding: encoding, schemaId, metadata });
+        for (const [time, payload, publishTime = time, sequence = 0] of messages) {
             const data = encoding === 'json' ? encode(JSON.stringify(payload)) : payload;
-            await writer.addMessage({ channelId, sequence: 0, logTime: time, publishTime: time, data });
+            await writer.addMessage({ channelId, sequence, logTime: time, publishTime, data });
         }
     }
     await writer.end();

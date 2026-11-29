@@ -193,7 +193,12 @@ class App {
             });
             window.animationWorkspace = this.animationWorkspace;
             this.liveStatePanel = new LiveStatePanel(this);
-            this.fileHandler.onMcapRecording = file => this.liveStatePanel.openMcap(file);
+            this.fileHandler.onMcapRecordings = files => {
+                if (files.length === 1 && this.currentModel && !this.liveStatePanel.editor?.visible) {
+                    return this.liveStatePanel.openMcap(files[0]);
+                }
+                return this.liveStatePanel.openTimeline(files);
+            };
 
             // Set measurement update callback
             this.sceneManager.onMeasurementUpdate = () => {

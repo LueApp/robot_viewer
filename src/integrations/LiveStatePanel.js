@@ -62,6 +62,7 @@ export class LiveStatePanel {
                   <div class="motion-actions"><button data-export>Export recording</button>
                     <button data-animation>Create animation clip</button></div>
                 </details></div>
+              <button data-timeline>Open MCAP timeline</button>
             </div>
             <div id="motion-live" role="tabpanel" aria-labelledby="motion-live-tab" hidden>
               <p data-offline class="motion-note" hidden>Live connections are unavailable in the offline viewer.</p>
@@ -145,7 +146,7 @@ export class LiveStatePanel {
                 this.recording = new LiveRecording();
                 this.recordingName = 'Live recording';
                 this.replaySegment = null;
-                this.mcapFile = null;
+                this.mcapFile = this.mcapSource = null;
                 get('remap').hidden = true;
             }
             if (!this.recordingActive && this.recording.count) this.showTab('motion-playback');
@@ -154,6 +155,7 @@ export class LiveStatePanel {
         };
         get('export').onclick = () => this.download('motion.robotlive.json', this.recording.data);
         get('import').onclick = () => this.openFile('recording');
+        get('timeline').onclick = () => this.openTimeline();
         get('remap').onclick = () => this.openMcap(this.mcapFile);
         get('replay').onclick = () => this.guard(() => this.replay());
         get('stop-replay').onclick = () => {
@@ -183,7 +185,11 @@ export class LiveStatePanel {
             } else { this.useRecording(LiveRecording.load(data), file); }
         });
         this.app.poseController.subscribe(event => {
-            if (event.type === 'modelChanged') this.updateRecordingStatus();
+            if (event.type === 'modelChanged') {
+                this.mcapSource = null;
+                this.editor?.modelChanged();
+                this.updateRecordingStatus();
+            }
         });
         this.updateRecordingStatus();
     }
@@ -212,7 +218,9 @@ export class LiveStatePanel {
         this.get('file').click();
     }
 
-    useRecording(recording, file = null) {
+    useRecording(recording, file = null, mcapSource = null) {
+        this.editor?.close();
+        this.mcapSource = mcapSource;
         if (this.replaySegment && !this.socket) {
             this.replaying = false;
             this.needsApply = false;
@@ -234,7 +242,21 @@ export class LiveStatePanel {
         if (!this.wantConnected) this.setStatus('Recording ready');
     }
 
+    async openTimeline(files = []) {
+        await this.guardAsync(async () => {
+            if (this.recordingActive) {
+                this.root.open = true;
+                throw new Error('Stop live recording before opening the timeline.');
+            }
+            const { McapEditor } = await import('./McapEditor.js');
+            this.editor ??= new McapEditor(this);
+            this.editor.open(this.mcapSource);
+            if (files.length) await this.editor.addFiles(files, { addClips: true });
+        });
+    }
+
     async openMcap(file) {
+        this.editor?.close();
         const generation = ++this.importGeneration;
         this.mcapDialog?.close();
         this.root.open = true;
@@ -246,11 +268,14 @@ export class LiveStatePanel {
             return;
         }
         try {
-            const { McapMappingDialog } = await import('./McapMappingDialog.js');
+            const [{ McapMappingDialog }, { makeMcapRecording }] = await Promise.all([
+                import('./McapMappingDialog.js'), import('./McapRecording.js'),
+            ]);
             if (generation !== this.importGeneration) return;
-            const dialog = new McapMappingDialog(file, model, recording => {
+            const dialog = new McapMappingDialog(file, model, mapping => {
                 if (model !== this.app.currentModel) throw new Error('The model changed. Reopen the recording for the current model.');
-                this.useRecording(recording, file);
+                const recording = makeMcapRecording(mapping.prepared, mapping.targets, model, file.name);
+                this.useRecording(recording, file, { file, ...mapping });
             }, this.app.fileHandler.currentModelFile?.name);
             this.mcapDialog = dialog;
             dialog.dialog.addEventListener('close', () => {
@@ -385,6 +410,7 @@ export class LiveStatePanel {
         get('replay').disabled = !samples.length || !this.app.currentModel || this.recordingActive;
         get('file-actions').hidden = !loaded;
         get('animation').disabled = get('replay').disabled || duration <= 0;
+        get('timeline').disabled = this.recordingActive;
         get('import').disabled = this.recordingActive;
         get('import').classList.toggle('motion-primary', !loaded);
         get('import-label').textContent = loaded ? 'Open another file' : 'Open recording';
@@ -437,6 +463,7 @@ export class LiveStatePanel {
     }
 
     update(now) {
+        if (this.editor?.visible) { this.editor.update(now); return; }
         if ((this.recordingActive || this.replaying) && (!this.lastRecordingStatusAt || now - this.lastRecordingStatusAt > 200)) {
             this.lastRecordingStatusAt = now;
             if (this.recordingActive) this.updateSegments();

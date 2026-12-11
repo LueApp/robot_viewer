@@ -197,7 +197,31 @@
 }
 #urdf-comparison summary::-webkit-details-marker { display: none; }
 #urdf-comparison summary::before { transform: rotate(-45deg); margin-left: 2px; }
-#urdf-comparison[open] summary::before { transform: rotate(45deg); margin-top: -3px; }
+#urdf-comparison[open] > summary::before, #urdf-comparison details[open] > summary::before { transform: rotate(45deg); margin-top: -3px; }
+#urdf-comparison [data-alignment] { margin-top: 6px; }
+.alignment-fields { display: grid; gap: 8px; }
+.alignment-fields > label { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: center; gap: 6px; }
+.alignment-fields :is(select, input, button) {
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid var(--library-line);
+    border-radius: 5px;
+    background: var(--library-surface);
+    color: var(--text-primary);
+    font: inherit;
+}
+.alignment-fields fieldset {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+}
+.alignment-fields legend { margin-bottom: 4px; padding: 0; }
+.alignment-fields fieldset label { display: grid; gap: 2px; color: var(--library-muted); }
+.alignment-fields button { justify-self: start; cursor: pointer; }
 #urdf-comparison [data-overlay-control] {
     position: absolute;
     top: 4px;

@@ -86,7 +86,20 @@ The selector groups the imported URDFs by project. You can compare two folders
 or two files in one project. Selecting **No reference** returns to single-robot
 viewing. Dropping two loose URDFs together still opens them as a pair.
 
-Both robots share a root frame and camera. In **Wipe**, drag the divider to
+Both robots share a camera and initially align at their root links. If one
+revision has a taller base, open **Alignment** and choose the first unchanged
+link above the base as the **Primary frame**. The matching **Reference frame**
+is selected automatically when the names match. You can also select either
+link independently when the names differ. The viewer aligns both the position
+and orientation of the frames as you pose either robot.
+
+Use the X, Y and Z offsets (metres) to move the reference along the selected
+primary frame’s axes. For example, a Z offset of `-0.05` lowers the reference
+by 5 cm when that frame’s Z axis points up. Roll, pitch and yaw (degrees)
+rotate the reference about its selected frame origin. **Reset alignment**
+restores both root frames and zero offsets.
+
+In **Wipe**, drag the divider to
 reveal each version in its original materials. Drag a movable link on either side
 to pose that robot. Choose **Overlay** and adjust **Opacity** to see the shaded
 reference over the primary. **Joints → Compare poses** provides independent

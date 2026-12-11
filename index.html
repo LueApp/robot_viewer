@@ -4176,6 +4176,26 @@
                                 <input type="checkbox" data-show-overlay checked>
                                 <span data-i18n="comparisonShowReference">Show reference</span>
                             </label>
+                            <details data-alignment hidden>
+                                <summary><span data-i18n="comparisonAlignment">Alignment</span></summary>
+                                <div class="alignment-fields">
+                                    <label><span data-i18n="comparisonPrimaryFrame">Primary frame</span><select data-primary-frame></select></label>
+                                    <label><span data-i18n="comparisonReferenceFrame">Reference frame</span><select data-reference-frame></select></label>
+                                    <fieldset>
+                                        <legend data-i18n="comparisonTranslation">Offset in primary frame (m)</legend>
+                                        <label>X <input type="number" step="any" value="0" data-offset-xyz></label>
+                                        <label>Y <input type="number" step="any" value="0" data-offset-xyz></label>
+                                        <label>Z <input type="number" step="any" value="0" data-offset-xyz></label>
+                                    </fieldset>
+                                    <fieldset>
+                                        <legend data-i18n="comparisonRotation">Rotation in primary frame (°)</legend>
+                                        <label><span data-i18n="comparisonRoll">Roll</span><input type="number" step="any" value="0" data-offset-rpy></label>
+                                        <label><span data-i18n="comparisonPitch">Pitch</span><input type="number" step="any" value="0" data-offset-rpy></label>
+                                        <label><span data-i18n="comparisonYaw">Yaw</span><input type="number" step="any" value="0" data-offset-rpy></label>
+                                    </fieldset>
+                                    <button type="button" data-reset-alignment data-i18n="comparisonResetAlignment">Reset alignment</button>
+                                </div>
+                            </details>
                             <output data-comparison-status aria-live="polite"></output>
                         </div>
                     </details>

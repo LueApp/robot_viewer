@@ -19,7 +19,62 @@ export class URDFComparison {
             }
         };
         this.setupViewControls();
+        this.setupAlignmentControls();
         this.setPrimary(null);
+    }
+
+    setupAlignmentControls() {
+        const panel = this.get('alignment');
+        const scene = this.scene;
+        const primaryFrame = this.get('primary-frame');
+        const referenceFrame = this.get('reference-frame');
+        const xyz = [...panel.querySelectorAll('[data-offset-xyz]')];
+        const rpy = [...panel.querySelectorAll('[data-offset-rpy]')];
+        const inputs = [...xyz, ...rpy];
+        const values = fields => fields.map(input => input.valueAsNumber);
+        const apply = () => scene.comparisonOverlay.setAlignment(
+            primaryFrame.value, referenceFrame.value, values(xyz), values(rpy));
+        const commit = () => {
+            for (const input of inputs) {
+                if (!Number.isFinite(input.valueAsNumber)) input.value = '0';
+            }
+            apply();
+            scene.updateEnvironment();
+            scene.redraw();
+        };
+        const reset = () => {
+            primaryFrame.value = scene.currentModel.rootLink;
+            referenceFrame.value = scene.comparisonOverlay.model.rootLink;
+            for (const input of inputs) input.value = '0';
+        };
+        primaryFrame.onchange = () => {
+            if (scene.comparisonOverlay.model.links.has(primaryFrame.value)) referenceFrame.value = primaryFrame.value;
+            commit();
+        };
+        referenceFrame.onchange = commit;
+        for (const input of inputs) {
+            input.oninput = () => {
+                if (inputs.every(field => Number.isFinite(field.valueAsNumber))) {
+                    apply();
+                    scene.redraw();
+                }
+            };
+            input.onchange = commit;
+        }
+        this.get('reset-alignment').onclick = () => {
+            reset();
+            commit();
+        };
+        scene.on('comparisonChanged', () => {
+            const overlay = scene.comparisonOverlay;
+            panel.hidden = !overlay;
+            if (!overlay) return;
+            for (const [select, model] of [[primaryFrame, scene.currentModel], [referenceFrame, overlay.model]]) {
+                select.replaceChildren(...Array.from(model.links.keys(), name => new Option(name, name)));
+            }
+            reset();
+            apply();
+        });
     }
 
     setupViewControls() {

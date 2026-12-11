@@ -180,6 +180,7 @@ export class SceneManager {
         // Render immediately (for scenes requiring immediate update)
         const reference = this.comparisonOverlay?.root;
         const primary = this.currentModel?.threeObject;
+        if (reference?.visible) this.comparisonOverlay.updateAlignment(this.currentModel);
         if (reference?.visible && primary && this.comparisonView === 'wipe') {
             // Both passes use the same full-canvas projection. Only their pixels are cropped.
             const width = this.canvas.clientWidth;
@@ -353,7 +354,7 @@ export class SceneManager {
         this.comparisonOverlay?.dispose();
         this.comparisonOverlay = overlay;
         if (overlay) {
-            this.currentModel.threeObject.parent.add(overlay.root);
+            this.currentModel.threeObject.parent.add(overlay.placement);
             overlay.setView(this.comparisonView, this.comparisonOpacity);
             this.alignLinkedJoints();
         } else {
@@ -430,6 +431,7 @@ export class SceneManager {
 
         // Force update world matrix (including all children)
         // For single mesh, might not have world object
+        this.comparisonOverlay?.updateAlignment(model);
         if (this.world) {
             this.world.updateMatrixWorld(true);
         }
